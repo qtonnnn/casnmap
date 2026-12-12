@@ -163,6 +163,34 @@ describe("SQLite R-Tree spatial & FTS5 formation repository", () => {
     expect(facets.jenisPengadaan).toContain("CPNS");
   });
 
+  it("derives aggregated pin competition tier from the min ratio, not alphabetical MIN(text)", () => {
+    const tempDb = openDatabase(":memory:");
+    try {
+      const { id: _id, distance_km: _distance, ...base } = queryFormations(db, {
+        limit: 1,
+      }).items[0];
+      const records = Array.from({ length: 1201 }, (_, i) => ({
+        ...base,
+        formasi_id: `uuid-agg-${i}`,
+        jumlah_formasi: 1,
+        jumlah_pelamar: i < 600 ? 2 : null,
+        rasio_persaingan: i < 600 ? 2 : null,
+        tingkat_persaingan: i < 600 ? ("sepi" as const) : ("belum_tersedia" as const),
+      }));
+
+      upsertFormationsBatch(tempDb, records, { sourceType: "sscasn_api" });
+
+      const geo = queryFormationsGeoJson(tempDb, {});
+      expect(geo.meta.aggregated).toBe(true);
+      expect(geo.features).toHaveLength(1);
+      expect(geo.features[0].properties.site_count).toBe(1201);
+      expect(geo.features[0].properties.rasio_persaingan).toBe(2);
+      expect(geo.features[0].properties.tingkat_persaingan).toBe("sepi");
+    } finally {
+      tempDb.close();
+    }
+  });
+
   it("preserves row IDs across replaceAll syncs and resolves detail by immutable formasi_id UUID", () => {
     const tempDb = openDatabase(":memory:");
     try {

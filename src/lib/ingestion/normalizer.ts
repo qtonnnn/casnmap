@@ -74,6 +74,14 @@ export interface RawSscasnFormation {
   kabkota_nm?: string | null;
 }
 
+export function classifyRatio(ratio: number | null): CompetitionTier {
+  if (ratio == null || !Number.isFinite(ratio)) return "belum_tersedia";
+  if (ratio < 5) return "sepi";
+  if (ratio < 20) return "sedang";
+  if (ratio < 50) return "ketat";
+  return "sangat_ketat";
+}
+
 export function classifyCompetition(
   pelamar: number | null,
   kuota: number
@@ -87,10 +95,7 @@ export function classifyCompetition(
     return { ratio: null, tier: "belum_tersedia" };
   }
   const ratio = Number((pelamar / kuota).toFixed(2));
-  if (ratio < 5) return { ratio, tier: "sepi" };
-  if (ratio < 20) return { ratio, tier: "sedang" };
-  if (ratio < 50) return { ratio, tier: "ketat" };
-  return { ratio, tier: "sangat_ketat" };
+  return { ratio, tier: classifyRatio(ratio) };
 }
 
 function toOptionalNumber(val: unknown): number | null {

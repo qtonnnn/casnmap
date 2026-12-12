@@ -16,6 +16,7 @@ import type {
   SyncMetadata,
 } from "@/types/formation";
 import { computeBoundingBox, haversineKm } from "@/lib/geo/distance";
+import { classifyRatio } from "@/lib/ingestion/normalizer";
 import type { SqliteDatabase } from "./connection";
 
 interface RawFormationRow {
@@ -615,7 +616,6 @@ export function queryFormationsGeoJson(
            MIN(f.jenis_formasi_nm) as jenis_formasi_nm,
            SUM(f.jumlah_formasi) as jumlah_formasi,
            MIN(f.rasio_persaingan) as rasio_persaingan,
-           MIN(f.tingkat_persaingan) as tingkat_persaingan,
            MIN(f.gaji_min) as gaji_min,
            MAX(f.gaji_max) as gaji_max,
            MIN(f.geo_precision) as geo_precision,
@@ -645,6 +645,8 @@ export function queryFormationsGeoJson(
       }
       const siteCount = Number(row.site_count ?? 1);
       totalFormationsOnMap += siteCount;
+      const rasioPersaingan =
+        row.rasio_persaingan == null ? null : Number(row.rasio_persaingan);
 
       features.push({
         type: "Feature",
@@ -665,9 +667,8 @@ export function queryFormationsGeoJson(
           jenis_formasi_nm: String(row.jenis_formasi_nm),
           jumlah_formasi: Number(row.jumlah_formasi),
           jumlah_pelamar: null,
-          rasio_persaingan:
-            row.rasio_persaingan == null ? null : Number(row.rasio_persaingan),
-          tingkat_persaingan: String(row.tingkat_persaingan) as CompetitionTier,
+          rasio_persaingan: rasioPersaingan,
+          tingkat_persaingan: classifyRatio(rasioPersaingan),
           gaji_min: row.gaji_min == null ? null : Number(row.gaji_min),
           gaji_max: row.gaji_max == null ? null : Number(row.gaji_max),
           geo_precision: String(row.geo_precision) as GeoPrecision,
