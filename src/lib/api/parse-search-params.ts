@@ -19,19 +19,23 @@ const optionalBoolean = z
     return s === "true" || s === "1" || s === "yes";
   });
 
+const optionalText = (max: number) =>
+  z.string().max(max).optional().catch(undefined);
+
 const searchQuerySchema = z.object({
-  eventId: z.string().max(80).optional(),
-  q: z.string().max(160).optional(),
-  jenjang: z.string().max(40).optional(),
-  pendidikan: z.string().max(160).optional(),
-  jenisPengadaan: z.string().max(60).optional(),
-  jenisFormasi: z.string().max(80).optional(),
-  instansiKategori: z.enum(["pusat", "daerah"]).optional(),
-  insNm: z.string().max(160).optional(),
+  eventId: optionalText(80),
+  q: optionalText(160),
+  jenjang: optionalText(40),
+  pendidikan: optionalText(160),
+  jenisPengadaan: optionalText(60),
+  jenisFormasi: optionalText(80),
+  instansiKategori: z.enum(["pusat", "daerah"]).optional().catch(undefined),
+  insNm: optionalText(160),
   gajiMin: optionalNumber,
   persaingan: z
     .enum(["sepi", "sedang", "ketat", "sangat_ketat", "belum_tersedia"])
-    .optional(),
+    .optional()
+    .catch(undefined),
   disableOnly: optionalBoolean,
   lat: optionalNumber,
   lng: optionalNumber,
@@ -40,7 +44,8 @@ const searchQuerySchema = z.object({
   bbox: z.string().optional(),
   sort: z
     .enum(["nearest", "lowest_competition", "highest_salary", "most_slots"])
-    .optional(),
+    .optional()
+    .catch(undefined),
   page: optionalNumber,
   limit: optionalNumber,
 });
