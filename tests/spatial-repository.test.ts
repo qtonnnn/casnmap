@@ -191,6 +191,82 @@ describe("SQLite R-Tree spatial & FTS5 formation repository", () => {
     }
   });
 
+  it("treats LIKE wildcard characters in attribute filters as literal text", () => {
+    expect(queryFormations(db, { insNm: "%" }).total).toBe(0);
+    expect(queryFormations(db, { pendidikan: "%" }).total).toBe(0);
+    expect(queryFormations(db, { jenjang: "%" }).total).toBe(0);
+    expect(queryFormations(db, { q: "%" }).total).toBe(0);
+    expect(queryFormationsGeoJson(db, { insNm: "%" }).features).toHaveLength(0);
+
+    // Normal substring searches must keep working after escaping.
+    expect(queryFormations(db, { insNm: "Kementerian" }).total).toBeGreaterThan(0);
+  });
+
+  it("limits national same-location formations to the same event", () => {
+    const tempDb = openDatabase(":memory:");
+    try {
+      const base = {
+        event_id: "ev-a",
+        nama_event: "Seleksi A",
+        tahun: 2026,
+        jenis_pengadaan: "CPNS",
+        instansi_id: null,
+        ins_nm: "Badan Pusat Statistik",
+        instansi_kategori: "pusat" as const,
+        jabatan_nm: "Statistisi Ahli Pertama",
+        jenis_formasi_nm: "UMUM",
+        lokasi_nm: "PENEMPATAN SELURUH WILAYAH INDONESIA",
+        pendidikan: ["S-1 Statistika"],
+        jenjang: ["S-1"],
+        group_pendidikan: "Sarjana",
+        jumlah_formasi: 1,
+        jumlah_pelamar: null,
+        rasio_persaingan: null,
+        tingkat_persaingan: "belum_tersedia" as const,
+        gaji_min: null,
+        gaji_max: null,
+        usia_min: null,
+        usia_max: null,
+        is_butuh_str: false,
+        disable_allowed: false,
+        persyaratan: [],
+        deskripsi_jabatan: null,
+        sscasn_url: "https://sscasn.bkn.go.id/daftar-formasi/",
+        lat: null,
+        lng: null,
+        geo_precision: "national" as const,
+        geo_label: "Penempatan Nasional / Regional",
+        provinsi_nm: null,
+        kabkota_nm: null,
+        source_type: "sscasn_api" as const,
+        updated_at: new Date().toISOString(),
+      };
+
+      upsertFormationsBatch(
+        tempDb,
+        [
+          { ...base, formasi_id: "nat-ev-a" },
+          {
+            ...base,
+            formasi_id: "nat-ev-b",
+            event_id: "ev-b",
+            nama_event: "Seleksi B",
+            jabatan_nm: "Statistisi Ahli Muda",
+          },
+        ],
+        { sourceType: "sscasn_api" }
+      );
+
+      const detail = getFormationDetail(tempDb, "nat-ev-a");
+      expect(detail).not.toBeNull();
+      expect(
+        detail!.same_location_formations.map((item) => item.formasi_id)
+      ).toEqual([]);
+    } finally {
+      tempDb.close();
+    }
+  });
+
   it("preserves row IDs across replaceAll syncs and resolves detail by immutable formasi_id UUID", () => {
     const tempDb = openDatabase(":memory:");
     try {

@@ -34,6 +34,7 @@ interface NavbarProps {
   totalFormations: number;
   syncMeta: SyncMetadata | null;
   syncingLive: boolean;
+  syncError: string | null;
   onTriggerLiveSync: () => void;
   onOpenSupportModal: () => void;
 }
@@ -58,6 +59,7 @@ export function Navbar({
   totalFormations,
   syncMeta,
   syncingLive,
+  syncError,
   onTriggerLiveSync,
   onOpenSupportModal,
 }: NavbarProps) {
@@ -285,6 +287,14 @@ export function Navbar({
                         : "Sinkronkan Live SSCASN Sekarang"}
                     </span>
                   </button>
+                  {syncError && (
+                    <p
+                      role="alert"
+                      className="mt-2 rounded-lg bg-rose-50 px-2.5 py-2 text-[11px] leading-snug text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
+                    >
+                      {syncError}
+                    </p>
+                  )}
                   <p className="mt-2 text-[10px] text-slate-400 dark:text-slate-500">
                     Otomatis disegarkan ulang setiap 15 menit mengikuti cache portal resmi SSCASN BKN.
                   </p>

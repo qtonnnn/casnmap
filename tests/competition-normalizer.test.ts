@@ -74,6 +74,35 @@ describe("SSCASN normalizer & competition classifier", () => {
     expect(rec.lat).not.toBeNull();
   });
 
+  it("parses Indonesian thousands separators in numeric import fields", async () => {
+    const rec = await normalizeAndGeocodeFormation(
+      {
+        id: "loc-001",
+        nama_instansi: "Pemerintah Kota Surabaya",
+        nama_jabatan: "Perawat Terampil",
+        jenis_pengadaan: "CPNS",
+        jenis_formasi: "UMUM",
+        lokasi_formasi: "RSUD Dr. Soetomo Surabaya",
+        nama_pendidikan: "D-III Keperawatan",
+        jumlah_formasi: "1.000",
+        jumlah_pelamar: "5.000",
+        gaji_min: "5.000",
+        gaji_max: "Rp 7.500.000,00",
+        lat: "-6.917",
+        lng: "107.619",
+        geo_precision: "exact_unit",
+      },
+      "import_file"
+    );
+
+    expect(rec.jumlah_formasi).toBe(1000);
+    expect(rec.jumlah_pelamar).toBe(5000);
+    expect(rec.gaji_min).toBe(5000);
+    expect(rec.gaji_max).toBe(7500000);
+    expect(rec.lat).toBe(-6.917);
+    expect(rec.lng).toBe(107.619);
+  });
+
   it("normalizes official 2026 api-rekrutmen.bkn.go.id payload schema including usia, STR, and kampus landmark", async () => {
     const rec = await normalizeAndGeocodeFormation(
       {

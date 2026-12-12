@@ -147,6 +147,10 @@ interface FilterSqlParts {
   params: unknown[];
 }
 
+function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
+
 function buildAttributeFilters(
   db: SqliteDatabase,
   filters: SearchFilters
@@ -166,35 +170,35 @@ function buildAttributeFilters(
     where.push("formations_fts MATCH ?");
     params.push(ftsQuery);
   } else if (filters.q && filters.q.trim().length > 0) {
-    const like = `%${filters.q.trim()}%`;
+    const like = `%${escapeLikePattern(filters.q.trim())}%`;
     where.push(
-      "(f.jabatan_nm LIKE ? OR f.ins_nm LIKE ? OR f.lokasi_nm LIKE ? OR f.pendidikan_text LIKE ?)"
+      "(f.jabatan_nm LIKE ? ESCAPE '\\' OR f.ins_nm LIKE ? ESCAPE '\\' OR f.lokasi_nm LIKE ? ESCAPE '\\' OR f.pendidikan_text LIKE ? ESCAPE '\\')"
     );
     params.push(like, like, like, like);
   }
 
   if (filters.jenjang) {
-    where.push("f.jenjang_json LIKE ?");
-    params.push(`%"${filters.jenjang}"%`);
+    where.push("f.jenjang_json LIKE ? ESCAPE '\\'");
+    params.push(`%"${escapeLikePattern(filters.jenjang)}"%`);
   }
 
   if (filters.pendidikan) {
-    const cleanEdu = filters.pendidikan.trim();
+    const escapedEdu = escapeLikePattern(filters.pendidikan.trim());
     // Match exact SSCASN pipe-delimited degree token when present (e.g. "D-III REKAM MEDIS" -> exact 5 matches),
     // otherwise fall back to substring match for free-text queries (e.g. "informatika").
-    const exactTokenPattern = `%| ${cleanEdu} |%`;
+    const exactTokenPattern = `%| ${escapedEdu} |%`;
     const exactHit = db
       .prepare(
-        "SELECT 1 FROM formations WHERE LOWER(pendidikan_text) LIKE LOWER(?) LIMIT 1"
+        "SELECT 1 FROM formations WHERE LOWER(pendidikan_text) LIKE LOWER(?) ESCAPE '\\' LIMIT 1"
       )
       .get(exactTokenPattern);
 
     if (exactHit) {
-      where.push("LOWER(f.pendidikan_text) LIKE LOWER(?)");
+      where.push("LOWER(f.pendidikan_text) LIKE LOWER(?) ESCAPE '\\'");
       params.push(exactTokenPattern);
     } else {
-      where.push("LOWER(f.pendidikan_text) LIKE LOWER(?)");
-      params.push(`%${cleanEdu}%`);
+      where.push("LOWER(f.pendidikan_text) LIKE LOWER(?) ESCAPE '\\'");
+      params.push(`%${escapedEdu}%`);
     }
   }
 
@@ -214,8 +218,8 @@ function buildAttributeFilters(
   }
 
   if (filters.insNm) {
-    where.push("LOWER(f.ins_nm) LIKE LOWER(?)");
-    params.push(`%${filters.insNm.trim()}%`);
+    where.push("LOWER(f.ins_nm) LIKE LOWER(?) ESCAPE '\\'");
+    params.push(`%${escapeLikePattern(filters.insNm.trim())}%`);
   }
 
   if (typeof filters.gajiMin === "number" && filters.gajiMin > 0) {
@@ -817,10 +821,11 @@ export function getFormationDetail(
                 jumlah_formasi, rasio_persaingan, tingkat_persaingan, gaji_min, gaji_max
          FROM formations
          WHERE id != ? AND ins_nm = ? AND geo_precision = 'national'
+           AND (event_id IS ? OR event_id = ?)
          ORDER BY COALESCE(rasio_persaingan, 999999) ASC, jumlah_formasi DESC
          LIMIT 10`
       )
-      .all(row.id, row.ins_nm) as unknown as RawFormationRow[];
+      .all(row.id, row.ins_nm, row.event_id, row.event_id) as unknown as RawFormationRow[];
   }
 
   return {

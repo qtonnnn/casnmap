@@ -183,28 +183,34 @@ export async function geocodeSscasnLocation(
   if (db && (enableOsm || !skipDbCacheWrite)) {
     const cached = readGeocodeCache(db, parsed.normalizedQueryKey);
     if (cached && cached.lat != null && cached.lng != null) {
-      return storeAndReturn({
-        lat: cached.lat,
-        lng: cached.lng,
-        geo_precision: cached.geo_precision,
-        geo_label:
-          cached.display_name ??
-          parsed.matchedLandmark?.label ??
-          parsed.matchedKabKota?.name ??
-          parsed.matchedProvinsi?.name ??
-          lokasiNm,
-        provinsi_nm:
-          parsed.matchedProvinsi?.name ??
-          parsed.matchedLandmark?.provinsi ??
-          parsed.matchedMinistryHq?.provinsi ??
-          null,
-        kabkota_nm:
-          parsed.matchedKabKota?.name ??
-          parsed.matchedLandmark?.kabkota ??
-          parsed.matchedMinistryHq?.kabkota ??
-          null,
-        parsed,
-      });
+      const canUpgradeToExact =
+        enableOsm &&
+        parsed.specificUnit != null &&
+        cached.geo_precision !== "exact_unit";
+      if (!canUpgradeToExact) {
+        return storeAndReturn({
+          lat: cached.lat,
+          lng: cached.lng,
+          geo_precision: cached.geo_precision,
+          geo_label:
+            cached.display_name ??
+            parsed.matchedLandmark?.label ??
+            parsed.matchedKabKota?.name ??
+            parsed.matchedProvinsi?.name ??
+            lokasiNm,
+          provinsi_nm:
+            parsed.matchedProvinsi?.name ??
+            parsed.matchedLandmark?.provinsi ??
+            parsed.matchedMinistryHq?.provinsi ??
+            null,
+          kabkota_nm:
+            parsed.matchedKabKota?.name ??
+            parsed.matchedLandmark?.kabkota ??
+            parsed.matchedMinistryHq?.kabkota ??
+            null,
+          parsed,
+        });
+      }
     }
   }
 

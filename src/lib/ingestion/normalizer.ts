@@ -98,12 +98,49 @@ export function classifyCompetition(
   return { ratio, tier: classifyRatio(ratio) };
 }
 
-function toOptionalNumber(val: unknown): number | null {
+function toOptionalNumber(
+  val: unknown,
+  options: { decimalPointOnly?: boolean } = {}
+): number | null {
   if (val == null || val === "") return null;
   if (typeof val === "number") return Number.isFinite(val) ? val : null;
-  const cleaned = String(val).replace(/[^\d.-]/g, "");
-  if (!cleaned) return null;
-  const num = Number(cleaned);
+
+  const text = String(val).trim();
+
+  // Coordinates: a lone dot is always the decimal point, never a thousands separator.
+  if (options.decimalPointOnly) {
+    const cleaned = text.replace(/[^\d.-]/g, "");
+    if (!cleaned) return null;
+    const num = Number(cleaned);
+    return Number.isFinite(num) ? num : null;
+  }
+
+  const negative = text.startsWith("-");
+  const digits = text.replace(/[^\d.,]/g, "");
+  if (!digits) return null;
+
+  const dotCount = (digits.match(/\./g) ?? []).length;
+  const commaCount = (digits.match(/,/g) ?? []).length;
+  let normalized = digits;
+
+  if (dotCount > 0 && commaCount > 0) {
+    // Whichever separator comes last is the decimal separator.
+    const decimalSep = digits.lastIndexOf(".") > digits.lastIndexOf(",") ? "." : ",";
+    const thousandsSep = decimalSep === "." ? "," : ".";
+    normalized = digits
+      .split(thousandsSep)
+      .join("")
+      .replace(decimalSep, ".");
+  } else if (dotCount + commaCount > 0) {
+    const sep = dotCount > 0 ? "." : ",";
+    const isGroupedThousands = /^\d{1,3}([.,]\d{3})+$/.test(digits);
+    normalized =
+      dotCount + commaCount > 1 || isGroupedThousands
+        ? digits.split(sep).join("")
+        : digits.replace(sep, ".");
+  }
+
+  const num = Number(negative ? `-${normalized}` : normalized);
   return Number.isFinite(num) ? num : null;
 }
 
@@ -374,8 +411,8 @@ export async function normalizeAndGeocodeFormation(
         ? String(raw.id).trim()
         : `casn-${crypto.createHash("sha1").update(stableKey).digest("hex").slice(0, 14)}`;
 
-  const preLat = toOptionalNumber(raw.lat);
-  const preLng = toOptionalNumber(raw.lng);
+  const preLat = toOptionalNumber(raw.lat, { decimalPointOnly: true });
+  const preLng = toOptionalNumber(raw.lng, { decimalPointOnly: true });
 
   let lat: number | null;
   let lng: number | null;

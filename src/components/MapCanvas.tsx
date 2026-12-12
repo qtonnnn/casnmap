@@ -560,7 +560,11 @@ export function MapCanvas({
       if (!src || clusterId == null) return;
 
       try {
-        const leaves = await src.getClusterLeaves(Number(clusterId), 50, 0);
+        const leaves = await src.getClusterLeaves(
+          Number(clusterId),
+          Math.max(totalItems, 1),
+          0
+        );
         if (!leaves.length) return;
 
         const hasAggregatedLeaf = leaves.some(
@@ -766,6 +770,7 @@ export function MapCanvas({
     if (!map || currentThemeRef.current === theme) return;
     currentThemeRef.current = theme;
     styleReadyRef.current = false;
+    fallbackUsedRef.current = false;
     map.setStyle(theme === "dark" ? DARK_STYLE_URL : LIGHT_STYLE_URL);
   }, [theme]);
 

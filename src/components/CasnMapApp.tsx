@@ -97,6 +97,7 @@ export function CasnMapApp({ initialFacets }: CasnMapAppProps) {
   const [listError, setListError] = useState<string | null>(null);
   const [listRetryTick, setListRetryTick] = useState(0);
   const [syncingLive, setSyncingLive] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [syncRefreshTick, setSyncRefreshTick] = useState(0);
 
   const [selectedFormasiId, setSelectedFormasiId] = useState<string | null>(null);
@@ -306,13 +307,26 @@ export function CasnMapApp({ initialFacets }: CasnMapAppProps) {
   const handleTriggerLiveSync = async () => {
     if (syncingLive) return;
     setSyncingLive(true);
+    setSyncError(null);
     try {
       const res = await fetch("/api/sync", { method: "POST" });
-      if (res.ok) {
-        setSyncRefreshTick((t) => t + 1);
+      if (!res.ok) {
+        const payload = (await res.json().catch(() => null)) as {
+          error?: unknown;
+        } | null;
+        setSyncError(
+          typeof payload?.error === "string"
+            ? payload.error
+            : "Sinkronisasi gagal. Coba lagi beberapa saat lagi."
+        );
+        return;
       }
+      setSyncRefreshTick((t) => t + 1);
     } catch (err) {
       console.error("Gagal menyinkronkan data SSCASN live:", err);
+      setSyncError(
+        "Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi."
+      );
     } finally {
       setSyncingLive(false);
     }
@@ -663,6 +677,7 @@ export function CasnMapApp({ initialFacets }: CasnMapAppProps) {
         totalFormations={facets.totalFormations}
         syncMeta={listData?.syncMeta ?? facets.syncMeta}
         syncingLive={syncingLive}
+        syncError={syncError}
         onTriggerLiveSync={handleTriggerLiveSync}
         onOpenSupportModal={() => setSupportModalOpen(true)}
       />

@@ -43,6 +43,82 @@ describe("Indonesian SSCASN location parser & multi-level geocoder", () => {
     expect(parsed.instansiKategori).toBe("pusat");
   });
 
+  it("upgrades a coarse cached centroid to exact_unit when enableOsm is on and a specific unit exists", async () => {
+    const db = openDatabase(":memory:");
+    try {
+      const insNm = "Pemerintah Kab. Bandung";
+      const lokasiNm = "DINAS KESEHATAN | UPTD PUSKESMAS SOREANG";
+      const parsed = parseSscasnLocation(insNm, lokasiNm);
+      expect(parsed.specificUnit).toBe("UPTD PUSKESMAS SOREANG");
+
+      db.prepare(
+        `INSERT INTO geocode_cache (query_key, lat, lng, geo_precision, display_name, provider, cached_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        parsed.normalizedQueryKey,
+        -7.05,
+        107.52,
+        "regency_centroid",
+        "cached regency centroid",
+        "wilayah_master",
+        new Date().toISOString()
+      );
+
+      let fetchCalls = 0;
+      const fetchImpl = (async () => {
+        fetchCalls++;
+        return new Response(
+          JSON.stringify([
+            { lat: "-7.01", lon: "107.55", display_name: "Puskesmas Soreang" },
+          ]),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }) as unknown as typeof fetch;
+
+      const upgraded = await geocodeSscasnLocation(insNm, lokasiNm, {
+        db,
+        enableOsm: true,
+        fetchImpl,
+      });
+
+      expect(fetchCalls).toBe(1);
+      expect(upgraded.geo_precision).toBe("exact_unit");
+      expect(upgraded.lat).toBe(-7.01);
+      expect(upgraded.lng).toBe(107.55);
+
+      // Without a specific unit there is nothing to upgrade; coarse cache is still reused.
+      const plainParsed = parseSscasnLocation(
+        "Pemerintah Kota Bandung",
+        "KOTA BANDUNG"
+      );
+      expect(plainParsed.specificUnit).toBeNull();
+      db.prepare(
+        `INSERT INTO geocode_cache (query_key, lat, lng, geo_precision, display_name, provider, cached_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        plainParsed.normalizedQueryKey,
+        -6.9,
+        107.6,
+        "regency_centroid",
+        "cached kota bandung",
+        "wilayah_master",
+        new Date().toISOString()
+      );
+
+      const cached = await geocodeSscasnLocation(
+        "Pemerintah Kota Bandung",
+        "KOTA BANDUNG",
+        { db, enableOsm: true, fetchImpl }
+      );
+
+      expect(fetchCalls).toBe(1);
+      expect(cached.geo_precision).toBe("regency_centroid");
+      expect(cached.lat).toBe(-6.9);
+    } finally {
+      db.close();
+    }
+  });
+
   it("uses 3-tier waterfall and caches geocode results in SQLite", async () => {
     const db = openDatabase(":memory:");
     try {
