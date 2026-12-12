@@ -67,6 +67,47 @@ describe("SQLite R-Tree spatial & FTS5 formation repository", () => {
     expect(withNat.items.some((item) => item.geo_precision === "national")).toBe(true);
   });
 
+  it("applies bbox search when an anchor is set and sort is nearest without radius", () => {
+    const bbox: [number, number, number, number] = [107.55, -6.98, 107.7, -6.85];
+
+    const filtered = queryFormations(db, {
+      lat: -6.9175,
+      lng: 107.6191,
+      bbox,
+      sort: "nearest",
+      limit: 100,
+    });
+    const nationwide = queryFormations(db, { sort: "nearest", limit: 1 });
+
+    expect(filtered.total).toBeGreaterThan(0);
+    expect(filtered.total).toBeLessThan(nationwide.total);
+    expect(
+      filtered.items.every(
+        (item) =>
+          item.lat != null &&
+          item.lng != null &&
+          item.lat >= bbox[1] &&
+          item.lat <= bbox[3] &&
+          item.lng >= bbox[0] &&
+          item.lng <= bbox[2]
+      )
+    ).toBe(true);
+
+    const geo = queryFormationsGeoJson(db, {
+      lat: -6.9175,
+      lng: 107.6191,
+      bbox,
+      sort: "nearest",
+    });
+    expect(geo.features.length).toBeGreaterThan(0);
+    expect(
+      geo.features.every((f) => {
+        const [lng, lat] = f.geometry.coordinates;
+        return lat >= bbox[1] && lat <= bbox[3] && lng >= bbox[0] && lng <= bbox[2];
+      })
+    ).toBe(true);
+  });
+
   it("supports FTS5 search with special punctuation without SQL syntax errors", () => {
     expect(buildFtsQuery("S-1 Teknik (Informatika) + C++")).toBe(
       '"Teknik"* "Informatika"*'

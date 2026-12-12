@@ -19,6 +19,7 @@ import { createCircleGeoJson } from "@/lib/geo/distance";
 import {
   COMPETITION_META,
   cn,
+  escapeHtml,
   formatRatio,
   formatSalaryRange,
 } from "@/lib/format";
@@ -700,21 +701,21 @@ export function MapCanvas({
         siteCount > 1
           ? `
         <div style="background:${currentThemeRef.current === "dark" ? "#0f172a" : "#ffffff"};color:${currentThemeRef.current === "dark" ? "#f8fafc" : "#0f172a"};padding:10px 12px;max-width:260px;font-family:var(--font-jakarta),sans-serif;">
-          <div style="font-size:10px;font-weight:700;color:#2563eb;text-transform:uppercase;margin-bottom:3px;">${p.kabkota_nm || p.provinsi_nm || "Lokasi Penempatan"}</div>
+          <div style="font-size:10px;font-weight:700;color:#2563eb;text-transform:uppercase;margin-bottom:3px;">${escapeHtml(p.kabkota_nm || p.provinsi_nm || "Lokasi Penempatan")}</div>
           <div style="font-size:12px;font-weight:700;line-height:1.3;">${siteCount.toLocaleString("id-ID")} formasi (${Number(p.jumlah_formasi).toLocaleString("id-ID")} kebutuhan)</div>
-          <div style="font-size:11px;opacity:0.75;margin-top:2px;">${p.geo_label || p.ins_nm}</div>
+          <div style="font-size:11px;opacity:0.75;margin-top:2px;">${escapeHtml(p.geo_label || p.ins_nm)}</div>
           <div style="font-size:10px;font-weight:600;margin-top:6px;color:#2563eb;">Klik titik untuk lihat detail formasi →</div>
         </div>
       `
           : `
         <div style="background:${currentThemeRef.current === "dark" ? "#0f172a" : "#ffffff"};color:${currentThemeRef.current === "dark" ? "#f8fafc" : "#0f172a"};padding:10px 12px;max-width:255px;font-family:var(--font-jakarta),sans-serif;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
-            <span style="font-size:10px;font-weight:700;color:#2563eb;text-transform:uppercase;">${p.jenis_pengadaan} · ${p.jenis_formasi_nm}</span>
+            <span style="font-size:10px;font-weight:700;color:#2563eb;text-transform:uppercase;">${escapeHtml(p.jenis_pengadaan)} · ${escapeHtml(p.jenis_formasi_nm)}</span>
             <span style="font-size:10px;font-weight:700;color:${comp.colorHex};">${comp.shortLabel}${p.rasio_persaingan != null ? ` · ${formatRatio(Number(p.rasio_persaingan))}` : ""}</span>
           </div>
-          <div style="font-size:12px;font-weight:700;line-height:1.3;">${p.jabatan_nm}</div>
-          <div style="font-size:11px;opacity:0.75;margin-top:2px;">${p.ins_nm}</div>
-          <div style="font-size:11px;font-weight:600;margin-top:6px;color:#059669;">${formatSalaryRange(p.gaji_min == null ? null : Number(p.gaji_min), p.gaji_max == null ? null : Number(p.gaji_max))} · ${p.jumlah_formasi} kuota</div>
+          <div style="font-size:12px;font-weight:700;line-height:1.3;">${escapeHtml(p.jabatan_nm)}</div>
+          <div style="font-size:11px;opacity:0.75;margin-top:2px;">${escapeHtml(p.ins_nm)}</div>
+          <div style="font-size:11px;font-weight:600;margin-top:6px;color:#059669;">${formatSalaryRange(p.gaji_min == null ? null : Number(p.gaji_min), p.gaji_max == null ? null : Number(p.gaji_max))} · ${escapeHtml(p.jumlah_formasi)} kuota</div>
         </div>
       `;
       popupRef.current = new maplibregl.Popup({

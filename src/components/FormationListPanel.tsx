@@ -2,6 +2,7 @@
 
 import React from "react";
 import {
+  AlertTriangle,
   ArrowUpDown,
   ChevronLeft,
   ChevronRight,
@@ -21,6 +22,8 @@ import type { UserAnchor } from "./Navbar";
 interface FormationListPanelProps {
   data: PaginatedFormationsResponse | null;
   loading: boolean;
+  error: string | null;
+  onRetry: () => void;
   anchor: UserAnchor | null;
   radiusKm: number | null;
   includeNational: boolean;
@@ -38,6 +41,8 @@ interface FormationListPanelProps {
 export function FormationListPanel({
   data,
   loading,
+  error,
+  onRetry,
   anchor,
   radiusKm,
   includeNational,
@@ -147,6 +152,25 @@ export function FormationListPanel({
               </div>
             </div>
           ))
+        ) : error ? (
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-rose-300 bg-rose-50/60 px-5 py-10 text-center dark:border-rose-900/60 dark:bg-rose-950/30">
+            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-rose-100 text-rose-500 dark:bg-rose-900/50 dark:text-rose-400">
+              <AlertTriangle className="h-5 w-5" />
+            </div>
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+              Gagal memuat formasi
+            </h3>
+            <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+              {error}
+            </p>
+            <button
+              type="button"
+              onClick={onRetry}
+              className="mt-4 inline-flex min-h-11 cursor-pointer items-center rounded-xl bg-blue-600 px-4 text-xs font-semibold text-white hover:bg-blue-700 active:bg-blue-800"
+            >
+              Coba Lagi
+            </button>
+          </div>
         ) : items.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-10 text-center dark:border-slate-700 dark:bg-slate-900/60">
             <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800">

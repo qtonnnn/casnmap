@@ -12,6 +12,7 @@ import type {
   SortOption,
 } from "@/types/formation";
 import { cn } from "@/lib/format";
+import { fetchJson } from "@/lib/http";
 import { Navbar, type UserAnchor } from "./Navbar";
 import { FilterBar } from "./FilterBar";
 import { FormationListPanel } from "./FormationListPanel";
@@ -93,6 +94,8 @@ export function CasnMapApp({ initialFacets }: CasnMapAppProps) {
   const [listData, setListData] = useState<PaginatedFormationsResponse | null>(null);
   const [geojson, setGeojson] = useState<FormationGeoJsonResponse | null>(null);
   const [loadingList, setLoadingList] = useState(true);
+  const [listError, setListError] = useState<string | null>(null);
+  const [listRetryTick, setListRetryTick] = useState(0);
   const [syncingLive, setSyncingLive] = useState(false);
   const [syncRefreshTick, setSyncRefreshTick] = useState(0);
 
@@ -244,6 +247,7 @@ export function CasnMapApp({ initialFacets }: CasnMapAppProps) {
   useEffect(() => {
     const controller = new AbortController();
     setLoadingList(true);
+    setListError(null);
 
     const listQs = buildApiQueryString(
       filters,
@@ -263,20 +267,23 @@ export function CasnMapApp({ initialFacets }: CasnMapAppProps) {
     );
 
     Promise.all([
-      fetch(`/api/formations?${listQs}`, { signal: controller.signal }).then((r) =>
-        r.json()
-      ),
-      fetch(`/api/formations/geojson?${geoQs}`, { signal: controller.signal }).then(
-        (r) => r.json()
-      ),
+      fetchJson<PaginatedFormationsResponse>(`/api/formations?${listQs}`, {
+        signal: controller.signal,
+      }),
+      fetchJson<FormationGeoJsonResponse>(`/api/formations/geojson?${geoQs}`, {
+        signal: controller.signal,
+      }),
     ])
       .then(([listJson, geoJsonData]) => {
-        setListData(listJson as PaginatedFormationsResponse);
-        setGeojson(geoJsonData as FormationGeoJsonResponse);
+        setListData(listJson);
+        setGeojson(geoJsonData);
       })
       .catch((err) => {
         if (err?.name !== "AbortError") {
           console.error("Gagal memuat formasi:", err);
+          setListData(null);
+          setGeojson(null);
+          setListError("Server gagal memproses permintaan.");
         }
       })
       .finally(() => {
@@ -286,7 +293,15 @@ export function CasnMapApp({ initialFacets }: CasnMapAppProps) {
       });
 
     return () => controller.abort();
-  }, [filters, anchor, radiusKm, includeNational, sort, syncRefreshTick]);
+  }, [
+    filters,
+    anchor,
+    radiusKm,
+    includeNational,
+    sort,
+    syncRefreshTick,
+    listRetryTick,
+  ]);
 
   const handleTriggerLiveSync = async () => {
     if (syncingLive) return;
@@ -671,6 +686,8 @@ export function CasnMapApp({ initialFacets }: CasnMapAppProps) {
           <FormationListPanel
             data={listData}
             loading={loadingList}
+            error={listError}
+            onRetry={() => setListRetryTick((t) => t + 1)}
             anchor={anchor}
             radiusKm={radiusKm}
             includeNational={includeNational}

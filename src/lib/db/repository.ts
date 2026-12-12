@@ -485,17 +485,30 @@ export function queryFormations(
       }
     }
   } else {
-    // Anchor set without radius but sorted by nearest
+    // Anchor set without radius but sorted by nearest, optionally narrowed by bbox
+    const joins = [...attr.joins];
+    const where = [...attr.where];
+    const params = [...attr.params];
+
+    if (hasBbox) {
+      const [west, south, east, north] = filters.bbox!;
+      joins.push("JOIN formations_geo g ON g.id = f.id");
+      where.push(
+        "g.min_lat >= ? AND g.max_lat <= ? AND g.min_lng >= ? AND g.max_lng <= ?"
+      );
+      params.push(south, north, west, east);
+    }
+
     const whereClause =
-      attr.where.length > 0 ? `WHERE ${attr.where.join(" AND ")}` : "";
+      where.length > 0 ? `WHERE ${where.join(" AND ")}` : "";
     const rows = db
       .prepare(
         `SELECT f.*
          FROM formations f
-         ${attr.joins.join("\n")}
+         ${joins.join("\n")}
          ${whereClause}`
       )
-      .all(...attr.params) as unknown as RawFormationRow[];
+      .all(...params) as unknown as RawFormationRow[];
 
     for (const row of rows) {
       const dist =
@@ -547,6 +560,9 @@ export function queryFormationsGeoJson(
   const hasAnchor =
     typeof filters.lat === "number" && typeof filters.lng === "number";
 
+  const hasBbox =
+    !hasRadius && Array.isArray(filters.bbox) && filters.bbox.length === 4;
+
   const attr = buildAttributeFilters(db, filters);
 
   const nationalWhere = [...attr.where, "f.geo_precision = 'national'"];
@@ -568,6 +584,12 @@ export function queryFormationsGeoJson(
       "g.min_lat >= ? AND g.max_lat <= ? AND g.min_lng >= ? AND g.max_lng <= ?"
     );
     params.push(box.minLat, box.maxLat, box.minLng, box.maxLng);
+  } else if (hasBbox) {
+    const [west, south, east, north] = filters.bbox!;
+    where.push(
+      "g.min_lat >= ? AND g.max_lat <= ? AND g.min_lng >= ? AND g.max_lng <= ?"
+    );
+    params.push(south, north, west, east);
   }
 
   const whereClause = where.length > 0 ? `WHERE ${where.join(" AND ")}` : "";
